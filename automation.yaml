@@ -23,7 +23,9 @@ triggers:
 conditions:
   - condition: state
     entity_id: sensor.miso_raw_data_tomorrow
-    state: unknown
+    state:
+    - unknown
+    - unavailable
   - condition: time
     after: "14:00:00"
 actions:
@@ -42,7 +44,9 @@ triggers:
 conditions:
   - condition: state
     entity_id: sensor.ameren_raw_data_tomorrow
-    state: unknown
+    state: 
+    - unknown
+    - unavailable
   - condition: time
     after: "18:00:00"
 actions:
