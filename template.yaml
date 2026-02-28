@@ -4,7 +4,6 @@
       unique_id: ameren_hourly_delivered_price
       state: "{% set entity1 = states('sensor.ameren_raw_data') %}
         {% set entity2 = states('sensor.miso_raw_data_today') %}
-
         {% if entity1 not in ['unknown', 'unavailable', 'none'] %}
         {{ entity1 }}
         {% elif entity2 not in ['unknown', 'unavailable', 'none'] %}
@@ -15,7 +14,6 @@
       state_class: measurement
       unit_of_measurement: "$/kWh"
       attributes:
-        # This template now builds a valid JSON array string, which HA will parse correctly.
         raw_today: >
           {% set today = now() %}
           {# Fetch the rate values from input_number helpers #}
@@ -29,29 +27,28 @@
 
           {% set details = state_attr('sensor.ameren_raw_data', 'hourlyPriceDetails') %}
           {% if details is not none and details | count > 0 %}
-            [
+            {% set ns = namespace(output=[]) %}
             {% for item in details %}
               {% set hour_index = item.hour | int(-1) - 1 %}
-              {% if 0 <= hour_index <= 23 %}
-                {# Calculate the final price with all adjustments #}
-                {% set base_price = item.price | float(0) %}
-                {% set price_with_delivery = base_price + delivery_rate %}
+              {% set base_price = item.price | float(0) %}
+              
+              {# Only process if hour is valid AND base_price is not zero #}
+              {% if 0 <= hour_index <= 23 and base_price != 0 %}
                 
+                {# Calculate the final price with all adjustments #}
+                {% set price_with_delivery = base_price + delivery_rate %}
                 {# Apply peak surcharge from 11 AM to 7 PM (hours 11-18) #}
                 {% set price_with_surcharge = price_with_delivery + (peak_surcharge if 11 <= hour_index <= 18 else 0) %}
-                
                 {# Apply off-peak discount from 11 PM to 7 AM (hours 23-6) #}
                 {% set final_price = price_with_surcharge - (preferred_credit if hour_index in [23, 0, 1, 2, 3, 4, 5, 6] else 0) %}
-
-                {
-                  "start": "{{ today.replace(hour=hour_index, minute=0, second=0, microsecond=0).isoformat() }}",
-                  "end": "{{ (today.replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat() }}",
-                  "value": {{ final_price | round(5) }}
-                }
-                {%- if not loop.last %},{% endif %}
+                {% set ns.output = ns.output + [{
+                  "start": today.replace(hour=hour_index, minute=0, second=0, microsecond=0).isoformat(),
+                  "end": (today.replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat(),
+                  "value": final_price | round(5)
+                }] %}
               {% endif %}
             {% endfor %}
-            ]
+            {{ ns.output | to_json }}
           {% else %}
             {% set details = state_attr('sensor.miso_raw_data_today', 'data') %}
             {% if details is not none and details | count > 0 %}
@@ -59,20 +56,22 @@
               {% for item in details %}
                 {% set start_time = ((item.timeInterval.start + '-05:00') | as_datetime) %}
                 {% set end_time = ((item.timeInterval.end + '-05:00') | as_datetime) %}
-                  
                 {% set hour_index = item.timeInterval.value | int(-1) - 1 %}
                 {% set base_price = item.lmp / 1000 %}
-                {% set price_with_delivery = base_price + delivery_rate %}  
-                {# Apply peak surcharge from 11 PM to 7 PM (hours 11-18) #}
-                {% set price_with_surcharge = price_with_delivery + (peak_surcharge if 11 <= hour_index <= 18 else 0) %}
-                {# Apply off-peak discount from 11 PM to 7 AM (hours 23-6) #}
-                {% set final_price = price_with_surcharge - (preferred_credit if hour_index in [23, 0, 1, 2, 3, 4, 5, 6] else 0) %}
+                {# Only process if base_price is not zero #}
+                {% if base_price != 0 %}
+                  {% set price_with_delivery = base_price + delivery_rate %}  
+                  {# Apply peak surcharge from 11 PM to 7 PM (hours 11-18) #}
+                  {% set price_with_surcharge = price_with_delivery + (peak_surcharge if 11 <= hour_index <= 18 else 0) %}
+                  {# Apply off-peak discount from 11 PM to 7 AM (hours 23-6) #}
+                  {% set final_price = price_with_surcharge - (preferred_credit if hour_index in [23, 0, 1, 2, 3, 4, 5, 6] else 0) %}
 
-                {% set ns.output = ns.output + [{
-                    'start': start_time.isoformat(),
-                    'end': end_time.isoformat(),
-                    'value': final_price | round(5)
-                  }] %}
+                  {% set ns.output = ns.output + [{
+                      'start': start_time.isoformat(),
+                      'end': end_time.isoformat(),
+                      'value': final_price | round(5)
+                    }] %}
+                {% endif %}
               {% endfor %}
               {{ ns.output | to_json }}
             {% else %}
@@ -93,27 +92,28 @@
 
           {% set details = state_attr('sensor.ameren_raw_data_tomorrow', 'hourlyPriceDetails') %}
           {% if details is not none and details | count > 0 %}
-            [
+            {% set ns = namespace(output=[]) %}
             {% for item in details %}
               {% set hour_index = item.hour | int(-1) - 1 %}
-              {% if 0 <= hour_index <= 23 %}
+              {% set base_price = item.price | float(0) %}
+              
+              {# Only process if hour is valid AND base_price is not zero #}
+              {% if 0 <= hour_index <= 23 and base_price != 0 %}
                 {# Calculate the final price with all adjustments #}
-                {% set base_price = item.price | float(0) %}
                 {% set price_with_delivery = base_price + delivery_rate %}
                 {# Apply peak surcharge from 11 PM to 7 PM (hours 11-18) #}
                 {% set price_with_surcharge = price_with_delivery + (peak_surcharge if 11 <= hour_index <= 18 else 0) %}
                 {# Apply off-peak discount from 11 PM to 7 AM (hours 23-6) #}
                 {% set final_price = price_with_surcharge - (preferred_credit if hour_index in [23, 0, 1, 2, 3, 4, 5, 6] else 0) %}
 
-                {
-                  "start": "{{ tomorrow.replace(hour=hour_index, minute=0, second=0, microsecond=0).isoformat() }}",
-                  "end": "{{ (tomorrow.replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat() }}",
-                  "value": {{ final_price | round(5) }}
-                }
-                {%- if not loop.last %},{% endif %}
+                {% set ns.output = ns.output + [{
+                  "start": tomorrow.replace(hour=hour_index, minute=0, second=0, microsecond=0).isoformat(),
+                  "end": (tomorrow.replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat(),
+                  "value": final_price | round(5)
+                }] %}
               {% endif %}
             {% endfor %}
-            ]
+            {{ ns.output | to_json }}
           {% else %}
             {% set details = state_attr('sensor.miso_raw_data_tomorrow', 'data') %}
             {% if details is not none and details | count > 0 %}
@@ -121,27 +121,28 @@
               {% for item in details %}
                 {% set start_time = ((item.timeInterval.start + '-05:00') | as_datetime) %}
                 {% set end_time = ((item.timeInterval.end + '-05:00') | as_datetime) %}
-                
                 {% set hour_index = item.timeInterval.value | int(-1) - 1 %}
                 {% set base_price = item.lmp / 1000 %}
-                {% set price_with_delivery = base_price + delivery_rate %}  
-                {# Apply peak surcharge from 11 PM to 7 PM (hours 11-18) #}
-                {% set price_with_surcharge = price_with_delivery + (peak_surcharge if 11 <= hour_index <= 18 else 0) %}
-                {# Apply off-peak discount from 11 PM to 7 AM (hours 23-6) #}
-                {% set final_price = price_with_surcharge - (preferred_credit if hour_index in [23, 0, 1, 2, 3, 4, 5, 6] else 0) %}
+                {# Only process if base_price is not zero #}
+                {% if base_price != 0 %}
+                  {% set price_with_delivery = base_price + delivery_rate %}  
+                  {# Apply peak surcharge from 11 PM to 7 PM (hours 11-18) #}
+                  {% set price_with_surcharge = price_with_delivery + (peak_surcharge if 11 <= hour_index <= 18 else 0) %}
+                  {# Apply off-peak discount from 11 PM to 7 AM (hours 23-6) #}
+                  {% set final_price = price_with_surcharge - (preferred_credit if hour_index in [23, 0, 1, 2, 3, 4, 5, 6] else 0) %}
 
-                {% set ns.output = ns.output + [{
-                    'start': start_time.isoformat(),
-                    'end': end_time.isoformat(),
-                    'value': final_price | round(5)
-                  }] %}
+                  {% set ns.output = ns.output + [{
+                      'start': start_time.isoformat(),
+                      'end': end_time.isoformat(),
+                      'value': final_price | round(5)
+                    }] %}
+                {% endif %}
               {% endfor %}
               {{ ns.output | to_json }}
             {% else %}
               []
             {% endif %}
           {% endif %}
-
 
 - sensor:
     - name: "Ameren Hourly Supply Price"
@@ -161,23 +162,25 @@
       state_class: measurement
       unit_of_measurement: "$/kWh"
       attributes:
-        # This template now builds a valid JSON array string, which HA will parse correctly.
+        # Refactored to filter out 0.0 prices and safely generate JSON
         raw_today: >
           {% set details = state_attr('sensor.ameren_raw_data', 'hourlyPriceDetails') %}
           {% if details is not none and details | count > 0 %}
-            [
+            {% set ns = namespace(output=[]) %}
             {% for item in details %}
               {% set hour_index = item.hour | int(-1) - 1 %}
-              {% if 0 <= hour_index <= 23 %}
-                {
-                  "start": "{{ now().replace(hour=hour_index, minute=0, second=0, microsecond=0).isoformat() }}",
-                  "end": "{{ (now().replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat() }}",
-                  "value": {{ item.price | round(5) }}
-                }
-                {%- if not loop.last %},{% endif %}
+              {% set price = item.price | float(0) %}
+              
+              {# Only process if hour is valid AND price is not zero #}
+              {% if 0 <= hour_index <= 23 and price != 0 %}
+                {% set ns.output = ns.output + [{
+                  "start": now().replace(hour=hour_index, minute=0, second=0, microsecond=0).isoformat(),
+                  "end": (now().replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat(),
+                  "value": price | round(5)
+                }] %}
               {% endif %}
             {% endfor %}
-            ]
+            {{ ns.output | to_json }}
           {% else %}
             {% set details = state_attr('sensor.miso_raw_data_today', 'data') %}
             {% if details is not none and details | count > 0 %}
@@ -185,13 +188,15 @@
               {% for item in details %}
                 {% set start_time = ((item.timeInterval.start + '-05:00') | as_datetime) %}
                 {% set end_time = ((item.timeInterval.end + '-05:00') | as_datetime) %}
-                
                 {% set lmp_value = item.lmp / 1000 %}
-                {% set ns.output = ns.output + [{
-                    'start': start_time.isoformat(),
-                    'end': end_time.isoformat(),
-                    'value': lmp_value | round(5)
-                  }] %}
+                {# Only process if lmp_value is not zero #}
+                {% if lmp_value != 0 %}
+                  {% set ns.output = ns.output + [{
+                      'start': start_time.isoformat(),
+                      'end': end_time.isoformat(),
+                      'value': lmp_value | round(5)
+                    }] %}
+                {% endif %}
               {% endfor %}
               {{ ns.output | to_json }}
             {% else %}
@@ -202,19 +207,23 @@
         raw_tomorrow: >
           {% set details = state_attr('sensor.ameren_raw_data_tomorrow', 'hourlyPriceDetails') %}
           {% if details is not none and details | count > 0 %}
-            [
+            {% set ns = namespace(output=[]) %}
+            {# Define tomorrow variable to keep the loop cleaner #}
+            {% set tomorrow = now() + timedelta(days=1) %}
+            
             {% for item in details %}
               {% set hour_index = item.hour | int(-1) - 1 %}
-              {% if 0 <= hour_index <= 23 %}
-                {
-                  "start": "{{ (now().replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(days=1)).isoformat() }}",
-                  "end": "{{ (now().replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(days=1,hours=1)).isoformat() }}",
-                  "value": {{ item.price | round(5) }}
-                }
-                {%- if not loop.last %},{% endif %}
+              {% set price = item.price | float(0) %}
+              {# Only process if hour is valid AND price is not zero #}
+              {% if 0 <= hour_index <= 23 and price != 0 %}
+                {% set ns.output = ns.output + [{
+                  "start": tomorrow.replace(hour=hour_index, minute=0, second=0, microsecond=0).isoformat(),
+                  "end": (tomorrow.replace(hour=hour_index, minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat(),
+                  "value": price | round(5)
+                }] %}
               {% endif %}
             {% endfor %}
-            ]
+            {{ ns.output | to_json }}
           {% else %}
             {% set details = state_attr('sensor.miso_raw_data_tomorrow', 'data') %}
             {% if details is not none and details | count > 0 %}
@@ -222,13 +231,15 @@
               {% for item in details %}
                 {% set start_time = ((item.timeInterval.start + '-05:00') | as_datetime) %}
                 {% set end_time = ((item.timeInterval.end + '-05:00') | as_datetime) %}
-                
                 {% set lmp_value = item.lmp / 1000 %}
-                {% set ns.output = ns.output + [{
-                    'start': start_time.isoformat(),
-                    'end': end_time.isoformat(),
-                    'value': lmp_value | round(5)
-                  }] %}
+                {# Only process if lmp_value is not zero #}
+                {% if lmp_value != 0 %}
+                  {% set ns.output = ns.output + [{
+                      'start': start_time.isoformat(),
+                      'end': end_time.isoformat(),
+                      'value': lmp_value | round(5)
+                    }] %}
+                {% endif %}
               {% endfor %}
               {{ ns.output | to_json }}
             {% else %}
