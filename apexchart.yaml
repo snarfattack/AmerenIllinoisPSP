@@ -14,6 +14,39 @@ series:
     stroke_width: 1
     curve: stepline
     data_generator: |
+      const today = entity.attributes.raw_today ||[];
+      const tomorrow = entity.attributes.raw_tomorrow ||[];
+
+      let supplyMax = -Infinity;
+
+      // Map today's data and track the max value
+      const todayData = today.map(d => {
+        let val = d.value * 100;
+        if (val > supplyMax) supplyMax = val;
+        return [new Date(d.start).getTime(), val];
+      });
+
+      // Map tomorrow's data and track the max value
+      const tomorrowData = tomorrow.map(d => {
+        const date = new Date(d.start);
+        date.setDate(date.getDate());
+        let val = d.value * 100;
+        if (val > supplyMax) supplyMax = val;
+        return [date.getTime(), val];
+      });
+
+      // Save safely to the window object so the Y-axis can read it
+      if (supplyMax !== -Infinity) {
+        window.amerenSupplyMax = supplyMax;
+      }
+
+      return todayData.concat(tomorrowData);
+  - entity: sensor.ameren_hourly_delivered_price
+    name: Delivered
+    type: line
+    stroke_width: 1
+    curve: stepline
+    data_generator: |
       const today = entity.attributes.raw_today || [];
       const tomorrow = entity.attributes.raw_tomorrow || [];
 
@@ -30,21 +63,26 @@ series:
       });
 
       return todayData.concat(tomorrowData);
-yaxis:
-  - id: cents
-    decimals: 2
-    apex_config:
-      title:
-        text: ¢/kWh
 apex_config:
   chart:
     height: 200
+  legend:
+    show: false
   xaxis:
     tooltip:
       enabled: false
+  yaxis:
+    title:
+      text: ¢/kWh
+    tickAmount: 5
+    max: |
+      EVAL:function(max) {
+        if (typeof window.amerenSupplyMax === 'number') {
+          return window.amerenSupplyMax;
+        }
+        return max;
+      }    
   tooltip:
-    x:
-      format: ddd, h:mm TT
     "y":
       formatter: |
         EVAL:function(value) {
