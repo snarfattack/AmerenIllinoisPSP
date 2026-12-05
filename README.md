@@ -1,5 +1,5 @@
 # AmerenIllinoisPSP
-Home Assistant RESTful interfaces, templates, helpers, automation, and apexcharts config for bringing in Real Time Pricing for use in Predbat/Batpred
+Home Assistant RESTful interfaces, templates, helpers, automation, and apexcharts/plotly config for bringing in Real Time Pricing for use in Predbat/Batpred
 
 This downloads the JSON data from [Ameren Illinois' Power Smart Pricing](https://www.ameren.com/illinois/account/customer-service/bill/power-smart-pricing/prices) to support both Real Time Pricing (RTP) and Power Smart Pricing (PSP) programs for Time of Use (TOU) rate tariffs.
 
