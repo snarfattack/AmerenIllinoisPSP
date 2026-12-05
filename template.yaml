@@ -14,6 +14,26 @@
       state_class: measurement
       unit_of_measurement: "$/kWh"
       attributes:
+        source_today: >
+          {% set ameren = state_attr('sensor.ameren_raw_data', 'hourlyPriceDetails') %}
+          {% set miso = state_attr('sensor.miso_raw_data_today', 'data') %}
+          {% if ameren is not none and ameren | count > 0 %}
+            Ameren
+          {% elif miso is not none and miso | count > 0 %}
+            MISO
+          {% else %}
+            None
+          {% endif %}
+        source_tomorrow: >
+          {% set ameren = state_attr('sensor.ameren_raw_data_tomorrow', 'hourlyPriceDetails') %}
+          {% set miso = state_attr('sensor.miso_raw_data_tomorrow', 'data') %}
+          {% if ameren is not none and ameren | count > 0 %}
+            Ameren
+          {% elif miso is not none and miso | count > 0 %}
+            MISO
+          {% else %}
+            None
+          {% endif %}
         raw_today: >
           {% set today = now() %}
           {# Fetch the rate values from input_number helpers #}
@@ -162,6 +182,26 @@
       state_class: measurement
       unit_of_measurement: "$/kWh"
       attributes:
+        source_today: >
+          {% set ameren = state_attr('sensor.ameren_raw_data', 'hourlyPriceDetails') %}
+          {% set miso = state_attr('sensor.miso_raw_data_today', 'data') %}
+          {% if ameren is not none and ameren | count > 0 %}
+            Ameren
+          {% elif miso is not none and miso | count > 0 %}
+            MISO
+          {% else %}
+            None
+          {% endif %}
+        source_tomorrow: >
+          {% set ameren = state_attr('sensor.ameren_raw_data_tomorrow', 'hourlyPriceDetails') %}
+          {% set miso = state_attr('sensor.miso_raw_data_tomorrow', 'data') %}
+          {% if ameren is not none and ameren | count > 0 %}
+            Ameren
+          {% elif miso is not none and miso | count > 0 %}
+            MISO
+          {% else %}
+            None
+          {% endif %}
         # Refactored to filter out 0.0 prices and safely generate JSON
         raw_today: >
           {% set details = state_attr('sensor.ameren_raw_data', 'hourlyPriceDetails') %}
