@@ -29,10 +29,22 @@
       json_attributes:
         - "hourlyPriceDetails"
 
+- resource_template: https://apim.misoenergy.org/pricing/v1/day-ahead/{{ now().year }}-{{ "%02d" % now().month }}-{{ "%02d" % now().day }}/lmp-exante?node=ILLINOIS.HUB&pageNumber=1
+  method: GET
+  scan_interval: 172000
+  headers:
+    Cache-Control: no-cache
+    Ocp-Apim-Subscription-Key: !secret misoapikey
+  sensor:
+    - name: "MISO Raw Data today"
+      value_template: "{{ value_json.page.totalElements}}"
+      json_attributes:
+        - "data"
+
 - resource_template: https://apim.misoenergy.org/pricing/v1/day-ahead/{{ (now()+timedelta(days=1)).year }}-{{ "%02d" % (now()+timedelta(days=1)).month }}-{{ "%02d" % (now()+timedelta(days=1)).day }}/lmp-exante?node=ILLINOIS.HUB&pageNumber=1
   method: GET
   scan_interval: 172000
-  headers: 
+  headers:
     Cache-Control: no-cache
     Ocp-Apim-Subscription-Key: !secret misoapikey
   sensor:
@@ -40,15 +52,3 @@
       value_template: "{{ value_json.page.totalElements}}"
       json_attributes:
         - "data"
-
-#- resource_template: https://apim.misoenergy.org/pricing/v1/day-ahead/{{ now().year }}-{{ now().month }}-{{ now().day }}/lmp-exante?node=ILLINOIS.HUB&pageNumber=1
-#  method: GET
-#  scan_interval: 9999999
-#  headers: 
-#    Cache-Control: no-cache
-#    Ocp-Apim-Subscription-Key: !secret misoapikey
-#  sensor:
-#    - name: "MISO Raw Data"
-#      value_template: "{{ value_json.page.totalElements}}"
-#      json_attributes:
-#        - "data"
