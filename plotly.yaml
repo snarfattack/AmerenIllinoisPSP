@@ -1,0 +1,165 @@
+type: custom:plotly-graph
+hours_to_show: 48
+time_offset: 24h
+refresh_interval: 60
+entities:
+  - entity: sensor.ameren_hourly_supply_price
+    name: Supply
+    line:
+      width: 2
+      shape: hv
+      color: '#ff9800'
+    hovertemplate: '%{y:.3f} ¢/kWh<extra>%{fullData.name}</extra>'
+    filters:
+      - fn: |-
+          ({ hass }) => {
+            const attrs = hass.states['sensor.ameren_hourly_supply_price']?.attributes || {};
+            const all = [...(attrs.raw_today || []), ...(attrs.raw_tomorrow || [])];
+            const xs = all.map(d => new Date(d.start));
+            const ys = all.map(d => d.value * 100);
+            if (all.length > 0) {
+              xs.push(new Date(all[all.length - 1].end));
+              ys.push(all[all.length - 1].value * 100);
+            }
+            return { xs, ys };
+          }
+  - entity: sensor.ameren_hourly_delivered_price
+    name: Delivered
+    line:
+      width: 2
+      shape: hv
+      color: '#3498db'
+    hovertemplate: '%{y:.3f} ¢/kWh<extra>%{fullData.name}</extra>'
+    filters:
+      - fn: |-
+          ({ hass }) => {
+            const attrs = hass.states['sensor.ameren_hourly_delivered_price']?.attributes || {};
+            const all = [...(attrs.raw_today || []), ...(attrs.raw_tomorrow || [])];
+            const xs = all.map(d => new Date(d.start));
+            const ys = all.map(d => d.value * 100);
+            if (all.length > 0) {
+              xs.push(new Date(all[all.length - 1].end));
+              ys.push(all[all.length - 1].value * 100);
+            }
+            return { xs, ys };
+          }
+layout:
+  height: 200
+  showlegend: false
+  hovermode: x
+  margin:
+    t: 10
+    b: 30
+    l: 60
+    r: 10
+  xaxis:
+    range: |-
+      $fn () => {
+        const toLocal = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(start.getTime() + 48 * 3600000);
+        return [toLocal(start), toLocal(end)];
+      }
+  yaxis:
+    title:
+      text: ¢/kWh
+    automargin: true
+    nticks: 7
+    tickformat: .f
+    range: |-
+      $fn ({ hass }) => {
+        const supply = hass.states['sensor.ameren_hourly_supply_price']?.attributes || {};
+        const delivered = hass.states['sensor.ameren_hourly_delivered_price']?.attributes || {};
+        const supplyAll = [...(supply.raw_today || []), ...(supply.raw_tomorrow || [])];
+        const deliveredAll = [...(delivered.raw_today || []), ...(delivered.raw_tomorrow || [])];
+
+        const supplyMax = supplyAll.reduce((m, d) => Math.max(m, d.value * 100), -Infinity);
+        const dataMin = [...supplyAll, ...deliveredAll].reduce((m, d) => Math.min(m, d.value * 100), Infinity);
+
+        const yMin = dataMin !== Infinity ? Math.floor(dataMin) : 0;
+        const yMax = supplyMax !== -Infinity ? supplyMax + 2 : 10;
+        return [yMin, yMax];
+      }
+  shapes: |-
+    $fn ({ hass }) => {
+      const toLocal = (dt) => {
+        const d = dt instanceof Date ? dt : new Date(dt);
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
+      };
+      const attrs = hass.states['sensor.ameren_hourly_supply_price']?.attributes || {};
+      const shapes = [];
+
+      const addRegion = (raw, source) => {
+        if (!raw || raw.length === 0 || (source !== 'Ameren' && source !== 'MISO')) return;
+        shapes.push({
+          type: 'rect',
+          xref: 'x',
+          yref: 'paper',
+          x0: toLocal(raw[0].start),
+          x1: toLocal(raw[raw.length - 1].end),
+          y0: 0,
+          y1: 1,
+          layer: 'below',
+          line: { width: 0 },
+          fillcolor: source === 'Ameren'
+            ? 'rgba(119, 93, 208, 0.10)'
+            : 'rgba(254, 176, 25, 0.14)',
+        });
+      };
+
+      addRegion(attrs.raw_today, attrs.source_today);
+      addRegion(attrs.raw_tomorrow, attrs.source_tomorrow);
+
+      const nowStr = toLocal(new Date());
+      shapes.push({
+        type: 'line',
+        xref: 'x',
+        yref: 'paper',
+        x0: nowStr,
+        x1: nowStr,
+        y0: 0,
+        y1: 1,
+        line: {
+          color: '#3498db',
+          width: 1,
+          dash: 'dot',
+        },
+      });
+
+      return shapes;
+    }
+  annotations: |-
+    $fn ({ hass }) => {
+      const toLocal = (dt) => {
+        const d = dt instanceof Date ? dt : new Date(dt);
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
+      };
+      const attrs = hass.states['sensor.ameren_hourly_supply_price']?.attributes || {};
+      const annotations = [];
+
+      const addLabel = (raw, source) => {
+        if (!raw || raw.length === 0 || (source !== 'Ameren' && source !== 'MISO')) return;
+        const mid = raw[Math.floor(raw.length / 2)].start;
+        annotations.push({
+          xref: 'x',
+          yref: 'paper',
+          x: toLocal(mid),
+          y: 0.85,
+          text: `<b>${source}</b>`,
+          showarrow: false,
+          font: {
+            size: 11,
+            color: source === 'Ameren' ? '#775DD0' : '#FEB019',
+          },
+        });
+      };
+
+      addLabel(attrs.raw_today, attrs.source_today);
+      addLabel(attrs.raw_tomorrow, attrs.source_tomorrow);
+
+      return annotations;
+    }
+grid_options:
+  columns: 24
+  rows: auto
