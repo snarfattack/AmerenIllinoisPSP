@@ -45,6 +45,7 @@ entities:
           }
 layout:
   height: 200
+  dragmode: false
   showlegend: false
   hovermode: x
   margin:
@@ -160,6 +161,8 @@ layout:
 
       return annotations;
     }
+config:
+  scrollZoom: false
 grid_options:
   columns: 24
   rows: auto
