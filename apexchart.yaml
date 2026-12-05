@@ -11,56 +11,154 @@ series:
   - entity: sensor.ameren_hourly_supply_price
     name: Supply
     type: line
-    stroke_width: 1
+    stroke_width: 2
     curve: stepline
-    data_generator: |
-      const today = entity.attributes.raw_today ||[];
-      const tomorrow = entity.attributes.raw_tomorrow ||[];
+    show:
+      datalabels: false
+    data_generator: >
+      const today = entity.attributes.raw_today || [];
+
+      const tomorrow = entity.attributes.raw_tomorrow || [];
+
 
       let supplyMax = -Infinity;
 
-      // Map today's data and track the max value
+
       const todayData = today.map(d => {
         let val = d.value * 100;
         if (val > supplyMax) supplyMax = val;
         return [new Date(d.start).getTime(), val];
       });
 
-      // Map tomorrow's data and track the max value
+
       const tomorrowData = tomorrow.map(d => {
-        const date = new Date(d.start);
-        date.setDate(date.getDate());
         let val = d.value * 100;
         if (val > supplyMax) supplyMax = val;
-        return [date.getTime(), val];
+        return [new Date(d.start).getTime(), val];
       });
 
-      // Save safely to the window object so the Y-axis can read it
+
       if (supplyMax !== -Infinity) {
         window.amerenSupplyMax = supplyMax;
       }
+
+
+      // Pick one timestamp in the middle of Today and Tomorrow for the inline
+      label
+
+      const labelTimes = [];
+
+      if (todayData.length > 0)
+      labelTimes.push(todayData[Math.floor(todayData.length / 2)][0]);
+
+      if (tomorrowData.length > 0)
+      labelTimes.push(tomorrowData[Math.floor(tomorrowData.length / 2)][0]);
+
+      window.amerenLabelTimes = labelTimes;
+
 
       return todayData.concat(tomorrowData);
   - entity: sensor.ameren_hourly_delivered_price
     name: Delivered
     type: line
-    stroke_width: 1
+    stroke_width: 2
     curve: stepline
-    data_generator: |
+    show:
+      datalabels: false
+    data_generator: >
       const today = entity.attributes.raw_today || [];
+
       const tomorrow = entity.attributes.raw_tomorrow || [];
 
-      // Map today's data and convert to cents
-      const todayData = today.map(d => {
-        return [new Date(d.start).getTime(), d.value * 100];
-      });
 
-      // Map tomorrow's data and convert to cents
-      const tomorrowData = tomorrow.map(d => {
-        const date = new Date(d.start);
-        date.setDate(date.getDate());
-        return [date.getTime(), d.value * 100];
-      });
+      const todayData = today.map(d => [new Date(d.start).getTime(), d.value *
+      100]);
+
+      const tomorrowData = tomorrow.map(d => [new Date(d.start).getTime(),
+      d.value * 100]);
+
+
+      return todayData.concat(tomorrowData);
+  - entity: sensor.ameren_hourly_supply_price
+    name: Ameren
+    type: area
+    color: '#775DD0'
+    opacity: 0.1
+    stroke_width: 0
+    curve: stepline
+    show:
+      datalabels: true
+    data_generator: >
+      const today = entity.attributes.raw_today || [];
+
+      const tomorrow = entity.attributes.raw_tomorrow || [];
+
+      const srcToday = entity.attributes.source_today;
+
+      const srcTomorrow = entity.attributes.source_tomorrow;
+
+      const yVal = (typeof window.amerenSupplyMax === 'number') ?
+      window.amerenSupplyMax + 2 : 10;
+
+
+      const todayData = today.map(d => [
+        new Date(d.start).getTime(),
+        srcToday === 'Ameren' ? yVal : null
+      ]);
+
+      const tomorrowData = tomorrow.map(d => [
+        new Date(d.start).getTime(),
+        srcTomorrow === 'Ameren' ? yVal : null
+      ]);
+
+      if (tomorrow.length > 0) {
+        tomorrowData.push([
+          new Date(tomorrow[tomorrow.length - 1].end).getTime(),
+          srcTomorrow === 'Ameren' ? yVal : null
+        ]);
+      }
+
+
+      return todayData.concat(tomorrowData);
+  - entity: sensor.ameren_hourly_supply_price
+    name: MISO
+    type: area
+    color: '#FEB019'
+    opacity: 0.14
+    stroke_width: 0
+    curve: stepline
+    show:
+      datalabels: true
+    data_generator: >
+      const today = entity.attributes.raw_today || [];
+
+      const tomorrow = entity.attributes.raw_tomorrow || [];
+
+      const srcToday = entity.attributes.source_today;
+
+      const srcTomorrow = entity.attributes.source_tomorrow;
+
+      const yVal = (typeof window.amerenSupplyMax === 'number') ?
+      window.amerenSupplyMax + 2 : 10;
+
+
+      const todayData = today.map(d => [
+        new Date(d.start).getTime(),
+        srcToday === 'MISO' ? yVal : null
+      ]);
+
+      const tomorrowData = tomorrow.map(d => [
+        new Date(d.start).getTime(),
+        srcTomorrow === 'MISO' ? yVal : null
+      ]);
+
+      if (tomorrow.length > 0) {
+        tomorrowData.push([
+          new Date(tomorrow[tomorrow.length - 1].end).getTime(),
+          srcTomorrow === 'MISO' ? yVal : null
+        ]);
+      }
+
 
       return todayData.concat(tomorrowData);
 apex_config:
@@ -68,6 +166,27 @@ apex_config:
     height: 200
   legend:
     show: false
+  dataLabels:
+    offsetY: 16
+    style:
+      fontSize: 11px
+      fontWeight: 600
+      colors:
+        - '#008FFB'
+        - '#00E396'
+        - '#775DD0'
+        - '#FEB019'
+    background:
+      enabled: false
+    formatter: |
+      EVAL:function(val, { seriesIndex, dataPointIndex, w }) {
+        if (seriesIndex < 2 || val === null || val === undefined) return '';
+        const ts = w.globals.seriesX[seriesIndex][dataPointIndex];
+        if (Array.isArray(window.amerenLabelTimes) && window.amerenLabelTimes.includes(ts)) {
+          return w.globals.seriesNames[seriesIndex];
+        }
+        return '';
+      }
   xaxis:
     tooltip:
       enabled: false
@@ -75,17 +194,23 @@ apex_config:
     title:
       text: ¢/kWh
     tickAmount: 5
+    min: 0
     max: |
       EVAL:function(max) {
         if (typeof window.amerenSupplyMax === 'number') {
-          return window.amerenSupplyMax;
+          return window.amerenSupplyMax + 2;
         }
         return max;
-      }    
+      }
   tooltip:
-    "y":
+    'y':
       formatter: |
-        EVAL:function(value) {
+        EVAL:function(value, { seriesIndex, w }) {
+          if (value === null || value === undefined) return value;
+          const name = w.globals.seriesNames[seriesIndex];
+          if (name === 'Ameren' || name === 'MISO') {
+            return 'Active source';
+          }
           return value.toFixed(3) + " ¢/kWh";
         }
 grid_options:
