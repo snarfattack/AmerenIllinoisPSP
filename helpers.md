@@ -1,3 +1,4 @@
+```
 This is what the code for the helpers looks like in "config/.storage/input_number"
       {
         "id": "ameren_summer_delivery_charge",
