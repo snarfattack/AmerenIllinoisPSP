@@ -76,7 +76,7 @@
               {% for item in details %}
                 {% set start_time = ((item.timeInterval.start + '-05:00') | as_datetime) %}
                 {% set end_time = ((item.timeInterval.end + '-05:00') | as_datetime) %}
-                {% set hour_index = item.timeInterval.value | int(-1) - 1 %}
+                {% set hour_index = (start_time | as_local).hour %}
                 {% set base_price = item.lmp / 1000 %}
                 {# Only process if base_price is not zero #}
                 {% if base_price != 0 %}
@@ -141,7 +141,7 @@
               {% for item in details %}
                 {% set start_time = ((item.timeInterval.start + '-05:00') | as_datetime) %}
                 {% set end_time = ((item.timeInterval.end + '-05:00') | as_datetime) %}
-                {% set hour_index = item.timeInterval.value | int(-1) - 1 %}
+                {% set hour_index = (start_time | as_local).hour %}
                 {% set base_price = item.lmp / 1000 %}
                 {# Only process if base_price is not zero #}
                 {% if base_price != 0 %}
