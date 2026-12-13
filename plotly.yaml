@@ -79,7 +79,13 @@ layout:
         const dataMin = [...supplyAll, ...deliveredAll].reduce((m, d) => Math.min(m, d.value * 100), Infinity);
 
         const yMin = dataMin !== Infinity ? Math.floor(dataMin) : 0;
-        const yMax = supplyMax !== -Infinity ? supplyMax + 2 : 10;
+        const month = new Date().getMonth() + 1;
+        const summer = [6, 7, 8, 9].includes(month);
+        const helper = summer
+          ? 'input_number.ameren_summer_delivery_charge'
+          : 'input_number.ameren_winter_delivery_charge';
+        const delivery = (parseFloat(hass.states[helper]?.state) || 0) * 100;
+        const yMax = supplyMax !== -Infinity ? supplyMax + delivery + 1 : 10;
         return [yMin, yMax];
       }
   shapes: |-
