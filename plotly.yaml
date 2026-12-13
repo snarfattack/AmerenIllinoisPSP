@@ -44,14 +44,14 @@ entities:
             return { xs, ys };
           }
 layout:
-  height: 200
+  height: 150
   dragmode: false
   showlegend: false
   hovermode: x
   margin:
     t: 10
     b: 30
-    l: 60
+    l: 45
     r: 10
   xaxis:
     range: |-
@@ -75,7 +75,11 @@ layout:
         const supplyAll = [...(supply.raw_today || []), ...(supply.raw_tomorrow || [])];
         const deliveredAll = [...(delivered.raw_today || []), ...(delivered.raw_tomorrow || [])];
 
-        const supplyMax = supplyAll.reduce((m, d) => Math.max(m, d.value * 100), -Infinity);
+        const offPeak = supplyAll.filter(d => {
+        const h = new Date(d.start).getHours();
+          return h < 11 || h > 18;
+        });
+        const supplyMax = offPeak.reduce((m, d) => Math.max(m, d.value * 100), -Infinity);
         const dataMin = [...supplyAll, ...deliveredAll].reduce((m, d) => Math.min(m, d.value * 100), Infinity);
 
         const yMin = dataMin !== Infinity ? Math.floor(dataMin) : 0;
@@ -85,7 +89,10 @@ layout:
           ? 'input_number.ameren_summer_delivery_charge'
           : 'input_number.ameren_winter_delivery_charge';
         const delivery = (parseFloat(hass.states[helper]?.state) || 0) * 100;
-        const yMax = supplyMax !== -Infinity ? supplyMax + delivery + 1 : 10;
+        const peakSupply = supplyAll.reduce((m, d) => Math.max(m, d.value * 100), -Infinity);
+        const yMax = supplyMax !== -Infinity
+          ? Math.max(supplyMax + delivery + 1, peakSupply + 1)
+          : 10;
         return [yMin, yMax];
       }
   shapes: |-
